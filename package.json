@@ -9,9 +9,23 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^5.1.0"
-  }
+    "cros": "^1.1.0",
+    "db": "^6.0.3",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "mongo": "^0.1.0",
+    "mongobd": "^0.0.1-security.0",
+    "mongodb": "^6.16.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Programming-Hero-Web-Course4/b11a10-server-side-AhmedTasnia.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Programming-Hero-Web-Course4/b11a10-server-side-AhmedTasnia/issues"
+  },
+  "homepage": "https://github.com/Programming-Hero-Web-Course4/b11a10-server-side-AhmedTasnia#readme",
+  "description": ""
 }
