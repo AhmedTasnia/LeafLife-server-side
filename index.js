@@ -8,10 +8,8 @@ const cors = require('cors');
 app.use(cors());
 app.use(express.json());
 
-// MongoDB URI
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASSWORD}@cluster0.z4rbelh.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
-// MongoDB client
 const client = new MongoClient(uri, {
     serverApi: {
         version: ServerApiVersion.v1,
@@ -27,121 +25,39 @@ async function run() {
         const tipsCollection = db.collection("tips");
         const gardenersCollection = db.collection("gardeners");
 
-
-
-
-
-
         app.post('/tips', async (req, res) => {
-            const tip = req.body;
-            try {
-                const result = await tipsCollection.insertOne(tip);
-                res.status(201).send(result);
-            } catch (error) {
-                res.status(500).send({ error: 'Failed to insert tip' });
+            const { title, category, difficulty, imageUrl, userEmail } = req.body;
+
+            if (!userEmail) {
+                return res.status(400).send({ error: 'User email is required' });
             }
+
+            const newTip = { title, category, difficulty, imageUrl, userEmail };
+            const result = await tipsCollection.insertOne(newTip);
+            res.status(201).send(result);
         });
 
         app.get('/tips', async (req, res) => {
             try {
-                const tips = await tipsCollection.find().toArray();
+                const email = req.query.email;
+                let tips;
+
+                if (email) {
+                    tips = await tipsCollection.find({ userEmail: email }).toArray();
+                } else {
+                    tips = await tipsCollection.find().toArray();
+                }
+
                 res.send(tips);
-            } catch (error) {
-                res.status(500).send({ error: 'Failed to fetch tips' });
+            } catch (err) {
+                console.error('Error fetching tips:', err);
+                res.status(500).send({ error: 'Internal server error' });
             }
         });
-
-        // app.get('/tips', async (req, res) => {
-        //     try {
-        //         const query = {
-        //             status: "Active"
-        //         }
-        //         const tips = await gardenersCollection.find(query).limit(6).toArray();
-        //         res.send(tips);
-        //     } catch (error) {
-        //         res.status(500).send({ error: 'Failed to fetch gardeners' });
-        //     }
-        // });
-        // app.get("/tips", async (req, res) => {
-        //     const email = req.query.email;
-        //     const query = email ? { email } : {}; // filter only if email exists
-        //     const tips = await tipsCollection.find(query).toArray();
-        //     res.send(tips);
-        // });
-
-       app.get("/tips", async (req, res) => {
-  const email = req.query.email;
-  const tips = await tipsCollection.find({ userEmail: email }).toArray();
-  res.send(tips);
-});
-
-        app.get('/tips', async (req, res) => {
-    try {
-        const result = await gardenersCollection.aggregate([
-            // Filter only active tips
-            { $match: { status: "Active" } },
-
-            // Group by user and count tips
-            {
-                $group: {
-                    _id: "$userEmail", // Change to your actual user identifier field
-                    count: { $sum: 1 }
-                }
-            },
-
-            // Sort by tip count descending
-            { $sort: { count: -1 } },
-
-            // Take the top one
-            { $limit: 1 }
-                ]).toArray();
-
-                if (result.length === 0) {
-                    return res.status(404).send({ message: "No tips found" });
-                }
-
-        const topUserEmail = result[0]._id;
-
-        // Now fetch 6 tips from the top user
-        const tips = await gardenersCollection
-            .find({ status: "Active", userEmail: topUserEmail }) // Update key as needed
-            .limit(6)
-            .toArray();
-
-        res.send(tips);
-    } catch (error) {
-        console.error(error);
-        res.status(500).send({ error: 'Failed to fetch top gardener tips' });
-    }
-});
-
-        app.get('/allGardeners', async (req, res) => {
-            try {
-                const allGardeners = await gardenersCollection.find().toArray();
-                res.send(allGardeners);
-            } catch (error) {
-                res.status(500).send({ error: 'Failed to fetch gardeners' });
-            }
-        });
-
-        app.get('/gardeners', async (req, res) => {
-            try {
-                const query = {
-                    status: "Active"
-                }
-                const gardeners = await gardenersCollection.find(query).limit(6).toArray();
-                res.send(gardeners);
-            } catch (error) {
-                res.status(500).send({ error: 'Failed to fetch gardeners' });
-            }
-        });
-
-
 
         app.get('/tips/:id', async (req, res) => {
             try {
                 const id = req.params.id;
-                // console.log(id);
                 const query = { _id: new ObjectId(id) };
                 const tip = await tipsCollection.findOne(query);
 
@@ -168,7 +84,6 @@ async function run() {
                 }
 
                 const updatedTip = await tipsCollection.findOne(query);
-
                 res.send(updatedTip);
             } catch (error) {
                 console.error('Error updating likes:', error);
@@ -176,19 +91,84 @@ async function run() {
             }
         });
 
+        app.delete('/tips/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+                const result = await tipsCollection.deleteOne({ _id: new ObjectId(id) });
+
+                if (result.deletedCount === 0) {
+                    return res.status(404).send({ error: 'Tip not found' });
+                }
+
+                res.send({ message: 'Tip deleted successfully' });
+            } catch (error) {
+                console.error('Error deleting tip:', error);
+                res.status(500).send({ error: 'Failed to delete tip' });
+            }
+        });
+
+        app.get('/gardeners', async (req, res) => {
+            try {
+                const gardeners = await gardenersCollection.find({ status: "Active" }).limit(6).toArray();
+                res.send(gardeners);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to fetch gardeners' });
+            }
+        });
+
+        app.get('/allGardeners', async (req, res) => {
+            try {
+                const allGardeners = await gardenersCollection.find().toArray();
+                res.send(allGardeners);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to fetch all gardeners' });
+            }
+        });
+
+        app.get('/top-gardener-tips', async (req, res) => {
+            try {
+                const result = await gardenersCollection.aggregate([
+                    { $match: { status: "Active" } },
+                    {
+                        $group: {
+                            _id: "$userEmail",
+                            count: { $sum: 1 }
+                        }
+                    },
+                    { $sort: { count: -1 } },
+                    { $limit: 1 }
+                ]).toArray();
+
+                if (result.length === 0) {
+                    return res.status(404).send({ message: "No tips found" });
+                }
+
+                const topUserEmail = result[0]._id;
+
+                const tips = await tipsCollection
+                    .find({ userEmail: topUserEmail })
+                    .limit(6)
+                    .toArray();
+
+                res.send(tips);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ error: 'Failed to fetch top gardener tips' });
+            }
+        });
 
         app.get('/', (req, res) => {
             res.send('Welcome to Garden');
-            });
-
-            console.log("Connected to MongoDB.");
-        } catch (err) {
-            console.error(" MongoDB connection error:", err);
-        }
-    }
-
-        run().catch(console.dir);
-
-        app.listen(port, () => {
-            console.log(` Server is running on port ${port}`);
         });
+
+        console.log("Connected to MongoDB.");
+    } catch (err) {
+        console.error("MongoDB connection error:", err);
+    }
+}
+
+run().catch(console.dir);
+
+app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
+});
