@@ -26,7 +26,7 @@ async function run() {
         const db = client.db("gardenTipsDB");
         const tipsCollection = db.collection("tips");
         const gardenersCollection = db.collection("gardeners");
-        // const exploreGardeners = db.collection("allGardeners");
+
 
 
 
@@ -42,8 +42,6 @@ async function run() {
             }
         });
 
-
-
         app.get('/tips', async (req, res) => {
             try {
                 const tips = await tipsCollection.find().toArray();
@@ -52,6 +50,70 @@ async function run() {
                 res.status(500).send({ error: 'Failed to fetch tips' });
             }
         });
+
+        // app.get('/tips', async (req, res) => {
+        //     try {
+        //         const query = {
+        //             status: "Active"
+        //         }
+        //         const tips = await gardenersCollection.find(query).limit(6).toArray();
+        //         res.send(tips);
+        //     } catch (error) {
+        //         res.status(500).send({ error: 'Failed to fetch gardeners' });
+        //     }
+        // });
+        // app.get("/tips", async (req, res) => {
+        //     const email = req.query.email;
+        //     const query = email ? { email } : {}; // filter only if email exists
+        //     const tips = await tipsCollection.find(query).toArray();
+        //     res.send(tips);
+        // });
+
+       app.get("/tips", async (req, res) => {
+  const email = req.query.email;
+  const tips = await tipsCollection.find({ userEmail: email }).toArray();
+  res.send(tips);
+});
+
+        app.get('/tips', async (req, res) => {
+    try {
+        const result = await gardenersCollection.aggregate([
+            // Filter only active tips
+            { $match: { status: "Active" } },
+
+            // Group by user and count tips
+            {
+                $group: {
+                    _id: "$userEmail", // Change to your actual user identifier field
+                    count: { $sum: 1 }
+                }
+            },
+
+            // Sort by tip count descending
+            { $sort: { count: -1 } },
+
+            // Take the top one
+            { $limit: 1 }
+                ]).toArray();
+
+                if (result.length === 0) {
+                    return res.status(404).send({ message: "No tips found" });
+                }
+
+        const topUserEmail = result[0]._id;
+
+        // Now fetch 6 tips from the top user
+        const tips = await gardenersCollection
+            .find({ status: "Active", userEmail: topUserEmail }) // Update key as needed
+            .limit(6)
+            .toArray();
+
+        res.send(tips);
+    } catch (error) {
+        console.error(error);
+        res.status(500).send({ error: 'Failed to fetch top gardener tips' });
+    }
+});
 
         app.get('/allGardeners', async (req, res) => {
             try {
@@ -99,14 +161,12 @@ async function run() {
                 const id = req.params.id;
                 const query = { _id: new ObjectId(id) };
 
-                // Use $inc operator to increment likes by 1
                 const updateResult = await tipsCollection.updateOne(query, { $inc: { likes: 1 } });
 
                 if (updateResult.matchedCount === 0) {
                     return res.status(404).send({ error: 'Tip not found' });
                 }
 
-                // Optionally, fetch updated tip after increment
                 const updatedTip = await tipsCollection.findOne(query);
 
                 res.send(updatedTip);
@@ -119,17 +179,16 @@ async function run() {
 
         app.get('/', (req, res) => {
             res.send('Welcome to Garden');
-        });
+            });
 
-        console.log("Connected to MongoDB.");
-    } catch (err) {
-        console.error(" MongoDB connection error:", err);
+            console.log("Connected to MongoDB.");
+        } catch (err) {
+            console.error(" MongoDB connection error:", err);
+        }
     }
-}
 
-run().catch(console.dir);
+        run().catch(console.dir);
 
-// Start server
-app.listen(port, () => {
-    console.log(` Server is running on port ${port}`);
-});
+        app.listen(port, () => {
+            console.log(` Server is running on port ${port}`);
+        });
