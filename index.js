@@ -26,12 +26,12 @@ async function run() {
         const gardenersCollection = db.collection("gardeners");
 
         app.post('/tips', async (req, res) => {
-            const { title, category, difficulty, imageUrl, userEmail } = req.body;
+            const { title, category, difficulty, imageUrl, userEmail,availability} = req.body;
 
             if (!userEmail) {
                 return res.status(400).send({ error: 'User email is required' });
             }
-            const newTip = { title, category, difficulty, imageUrl, userEmail, createdAt: new Date() };
+            const newTip = { title, category, difficulty, imageUrl, userEmail,availability, createdAt: new Date() };
             const result = await tipsCollection.insertOne(newTip);
             res.status(201).send(result);
         });
@@ -48,6 +48,7 @@ async function run() {
                 res.status(500).send({ error: 'Internal server error' });
             }
         });
+
 
         app.get('/tips/:id', async (req, res) => {
             try {
@@ -85,11 +86,9 @@ async function run() {
         const id = req.params.id;
         const updatedFields = req.body;
 
-        // Optional safeguard: Prevent updating email or user info
         delete updatedFields.userEmail;
         delete updatedFields.userName;
 
-        // Check if any fields provided
         if (!Object.keys(updatedFields).length) {
             return res.status(400).send({ error: 'No fields provided for update' });
         }
@@ -105,7 +104,6 @@ async function run() {
             return res.status(404).send({ error: 'Tip not found' });
         }
 
-        // Fetch updated tip
         const updatedTip = await tipsCollection.findOne(query);
         res.send(updatedTip);
     } catch (error) {
@@ -114,7 +112,6 @@ async function run() {
     }
 });
 
-        // Delete tip
         app.delete('/tips/:id', async (req, res) => {
             try {
                 const id = req.params.id;
