@@ -31,8 +31,7 @@ async function run() {
             if (!userEmail) {
                 return res.status(400).send({ error: 'User email is required' });
             }
-
-            const newTip = { title, category, difficulty, imageUrl, userEmail };
+            const newTip = { title, category, difficulty, imageUrl, userEmail, createdAt: new Date() };
             const result = await tipsCollection.insertOne(newTip);
             res.status(201).send(result);
         });
@@ -40,14 +39,9 @@ async function run() {
         app.get('/tips', async (req, res) => {
             try {
                 const email = req.query.email;
-                let tips;
-
-                if (email) {
-                    tips = await tipsCollection.find({ userEmail: email }).toArray();
-                } else {
-                    tips = await tipsCollection.find().toArray();
-                }
-
+                let tips = email
+                    ? await tipsCollection.find({ userEmail: email }).toArray()
+                    : await tipsCollection.find().toArray();
                 res.send(tips);
             } catch (err) {
                 console.error('Error fetching tips:', err);
@@ -60,11 +54,7 @@ async function run() {
                 const id = req.params.id;
                 const query = { _id: new ObjectId(id) };
                 const tip = await tipsCollection.findOne(query);
-
-                if (!tip) {
-                    return res.status(404).send({ error: 'Tip not found' });
-                }
-
+                if (!tip) return res.status(404).send({ error: 'Tip not found' });
                 res.send(tip);
             } catch (error) {
                 console.error('Error fetching tip:', error);
@@ -76,7 +66,6 @@ async function run() {
             try {
                 const id = req.params.id;
                 const query = { _id: new ObjectId(id) };
-
                 const updateResult = await tipsCollection.updateOne(query, { $inc: { likes: 1 } });
 
                 if (updateResult.matchedCount === 0) {
@@ -91,6 +80,41 @@ async function run() {
             }
         });
 
+        app.put('/update-tip/:id', async (req, res) => {
+    try {
+        const id = req.params.id;
+        const updatedFields = req.body;
+
+        // Optional safeguard: Prevent updating email or user info
+        delete updatedFields.userEmail;
+        delete updatedFields.userName;
+
+        // Check if any fields provided
+        if (!Object.keys(updatedFields).length) {
+            return res.status(400).send({ error: 'No fields provided for update' });
+        }
+
+        const query = { _id: new ObjectId(id) };
+        const updateDoc = {
+            $set: updatedFields
+        };
+
+        const result = await tipsCollection.updateOne(query, updateDoc);
+
+        if (result.matchedCount === 0) {
+            return res.status(404).send({ error: 'Tip not found' });
+        }
+
+        // Fetch updated tip
+        const updatedTip = await tipsCollection.findOne(query);
+        res.send(updatedTip);
+    } catch (error) {
+        console.error('Error updating tip:', error);
+        res.status(500).send({ error: 'Failed to update tip' });
+    }
+});
+
+        // Delete tip
         app.delete('/tips/:id', async (req, res) => {
             try {
                 const id = req.params.id;
@@ -127,8 +151,7 @@ async function run() {
 
         app.get('/top-gardener-tips', async (req, res) => {
             try {
-                const result = await gardenersCollection.aggregate([
-                    { $match: { status: "Active" } },
+                const result = await tipsCollection.aggregate([
                     {
                         $group: {
                             _id: "$userEmail",
