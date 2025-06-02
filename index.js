@@ -20,7 +20,7 @@ const client = new MongoClient(uri, {
 
 async function run() {
     try {
-        await client.connect();
+        // await client.connect();
         const db = client.db("gardenTipsDB");
         const tipsCollection = db.collection("tips");
         const gardenersCollection = db.collection("gardeners");
